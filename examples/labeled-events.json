@@ -1,0 +1,38 @@
+[
+  {
+    "id": "a",
+    "incident_id": "storage",
+    "service": "api",
+    "timestamp": 0
+  },
+  {
+    "id": "b",
+    "incident_id": "storage",
+    "service": "api",
+    "timestamp": 20
+  },
+  {
+    "id": "c",
+    "incident_id": "deploy",
+    "service": "api",
+    "timestamp": 40
+  },
+  {
+    "id": "d",
+    "incident_id": "deploy",
+    "service": "worker",
+    "timestamp": 45
+  },
+  {
+    "id": "e",
+    "incident_id": "network",
+    "service": "edge",
+    "timestamp": 180
+  },
+  {
+    "id": "f",
+    "incident_id": "network",
+    "service": "edge",
+    "timestamp": 190
+  }
+]
