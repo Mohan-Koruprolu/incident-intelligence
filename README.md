@@ -19,6 +19,8 @@ Input events require service and a numeric Unix timestamp. The Alertmanager adap
 
 Source: [GitHub Actions run 52084953674](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52084953674). These timings measure grouping on a fixed-seed synthetic input on that runner, not production throughput or end-to-end ingestion latency. [Method and limitations](docs/observed-benchmark.md).
 
-Live alert ingestion and validation against real labeled production incidents remain outside the current evidence.
+## Local webhook receiver
+
+Run `python3 receiver.py --db events.sqlite3 --port 8080`. It accepts Alertmanager JSON at `POST /alerts`, persists normalized events in SQLite and deduplicates retries using a stable event identity. `GET /incidents` reports correlated groups. The [HTTP integration tests](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52087978947) passed, including retry and malformed-input behavior. The receiver binds only to loopback and has no authentication, TLS, retention or production scaling controls. Validation against real labeled production incidents remains outside the current evidence.
 
 [CI and benchmark artifacts](https://github.com/Mohan-Koruprolu/incident-intelligence/actions)
