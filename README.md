@@ -1,5 +1,7 @@
 # Incident Intelligence
 
+**[Engineering handbook: beginner to expert, architecture diagrams, runbooks and interview guide](docs/engineering-handbook.md)**
+
 AI-assisted deterministic alert correlation, Alertmanager JSON normalization and evaluation. Correlation is not proof of causality.
 
 ```sh
