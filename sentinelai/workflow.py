@@ -8,6 +8,7 @@ from langgraph.checkpoint.memory import MemorySaver
 import engine
 import warehouse
 import vector_store
+import model_provider
 
 @tool
 def metrics(event:dict)->dict:
@@ -66,7 +67,13 @@ def rank(s):
 def retrieve(s):
     question=" ".join(c["cause"].replace("_"," ")+" "+" ".join(e["detail"] for e in c["evidence"]) for c in s["candidates"])
     try:
-        return {"guidance":runbooks.invoke({"question":question}),"trace":s["trace"]+["retrieve"],"retries":2}
+        hits=runbooks.invoke({"question":question})
+        allowed=[hit["source"] for hit in hits]
+        selected=model_provider.select("Select relevant runbook identifiers from "+str(allowed)+
+          '. Return JSON {"tools":[]}. Candidate labels: '+str([c["cause"] for c in s["candidates"]]),allowed,3)
+        if selected:
+            hits=[hit for hit in hits if hit["source"] in selected]
+        return {"guidance":hits,"trace":s["trace"]+["retrieve"],"retries":2}
     except Exception as exc:
         n=s["retries"]+1
         return {"retries":n,"trace":s["trace"]+["retry_retrieval"],
