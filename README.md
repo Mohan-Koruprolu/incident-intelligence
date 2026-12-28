@@ -1,8 +1,16 @@
 # Incident Intelligence
 
-**[Engineering handbook: beginner to expert, architecture diagrams, runbooks and interview guide](docs/engineering-handbook.md)**
+**[Engineering handbook: architecture, implementation, runbooks and diagnostics](docs/engineering-handbook.md)**
 
-AI-assisted deterministic alert correlation, Alertmanager JSON normalization and evaluation. Correlation is not proof of causality.
+A collection of tools for incident correlation and evidence-driven investigation. The core correlator normalizes Alertmanager events and evaluates incident grouping; SentinelAI adds multi-evidence investigation and runbook retrieval. Correlation is not proof of causality.
+
+## SentinelAI — incident investigation service
+
+[SentinelAI](sentinelai/README.md) combines metrics, logs, human-confirmed incident history, LangGraph, PostgreSQL/pgvector and FastAPI. It ranks hypotheses, abstains when evidence is insufficient and retrieves relevant runbooks without executing remediation.
+
+[Architecture and setup](sentinelai/PLATFORM.md) · [Integration CI](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52279087405) · [Public log smoke test](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52278589484)
+
+## Alert correlation engine
 
 ```sh
 python3 evaluate.py examples/labeled-events.json
@@ -26,8 +34,3 @@ Source: [GitHub Actions run 52084953674](https://github.com/Mohan-Koruprolu/inci
 Run `python3 receiver.py --db events.sqlite3 --port 8080`. It accepts Alertmanager JSON at `POST /alerts`, persists normalized events in SQLite and deduplicates retries using a stable event identity. `GET /incidents` reports correlated groups. The [HTTP integration tests](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52087978947) passed, including retry and malformed-input behavior. The receiver binds only to loopback and has no authentication, TLS, retention or production scaling controls. Validation against real labeled production incidents remains outside the current evidence.
 
 [CI and benchmark artifacts](https://github.com/Mohan-Koruprolu/incident-intelligence/actions)
-
-
-## Flagship applied AI project
-
-[SentinelAI — evidence-driven incident investigations](sentinelai/README.md) — runnable local demo, architecture, automated regression tests and evaluation.
