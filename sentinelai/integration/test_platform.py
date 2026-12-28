@@ -45,3 +45,15 @@ class PlatformTests(unittest.TestCase):
             result=workflow.investigate({"service":"api","metrics":{"cpu_pct":99},"logs":[{"id":"a","message":"cpu throttled"}]})
         self.assertEqual(result["trace"].count("retry_retrieval"),2)
         self.assertEqual(result["top_cause"],"cpu_saturation")
+
+    def test_model_output_is_bounded(self):
+        import model_provider
+        with patch("model_provider.structured",return_value={"tools":["valid","invalid",{}, "valid"]}):
+            self.assertEqual(model_provider.select("test",["valid"]),["valid"])
+        with patch("model_provider.structured",side_effect=RuntimeError("offline")):
+            self.assertEqual(model_provider.select("test",["valid"]),[])
+    def test_dashboard_startup(self):
+        from streamlit.testing.v1 import AppTest
+        at=AppTest.from_file("platform_dashboard.py",default_timeout=20).run()
+        self.assertFalse(at.exception)
+        self.assertTrue(at.button)
