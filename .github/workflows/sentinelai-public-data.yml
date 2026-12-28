@@ -1,0 +1,25 @@
+name: SentinelAI public log smoke
+on:
+  push:
+    paths:
+      - '.github/workflows/sentinelai-public-data.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-data:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sentinelai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: curl --fail --location --retry 2 --max-time 60 'https://raw.githubusercontent.com/logpai/loghub/master/Linux/Linux_2k.log' -o /tmp/Linux_2k.log
+      - run: python public_data_eval.py /tmp/Linux_2k.log | tee public-evaluation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sentinelai-public-evaluation
+          path: sentinelai/public-evaluation.json
