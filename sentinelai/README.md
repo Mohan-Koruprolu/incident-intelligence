@@ -1,94 +1,117 @@
-# SentinelAI — evidence-driven incident intelligence
+# SentinelAI
 
-**[V2 platform: LangGraph, PostgreSQL/pgvector, FastAPI, Docker, observability and AWS reference](PLATFORM.md)**
+**Evidence-driven incident investigation with explicit uncertainty.**
 
-The sections below document the original offline baseline; the V2 guide describes the upgraded platform and its verification boundaries.
+SentinelAI correlates metrics, logs, runbook knowledge and human-confirmed history to surface actionable incident hypotheses. When evidence is incomplete or conflicting, it abstains. It recommends follow-up checks rather than executing remediation commands.
 
-**A portfolio prototype for root-cause investigation across metrics, logs and human-confirmed incident memory.** Designed to surface plausible hypotheses and explicitly abstain rather than invent certainty. No connection to proprietary infrastructure.
+[Platform guide](PLATFORM.md) · [AWS deployment reference](deploy/README.md) · [Integration tests](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52279087405) · [Public-log validation](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52278589484)
 
-## Quick start
+## What it does
 
-Python 3.10+; no dependencies for the CLI, test suite or evaluation.
+- Collects independent metric and log evidence for six supported fault families.
+- Ranks hypotheses using current evidence and human-confirmed incident history.
+- Requires two corroborating signals and a unique leading hypothesis before proposing a cause.
+- Retrieves relevant runbook chunks from a persistent PostgreSQL/pgvector index; optional model selection is restricted to retrieved runbooks.
+- Records independently verified incident labels idempotently, exposes an API execution trace and supports bounded retrieval retries.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    I[Telemetry snapshot / Streamlit] --> A[Authenticated FastAPI]
+    A --> G[LangGraph investigation]
+    G --> M[Metrics tool]
+    G --> L[Log tool]
+    G --> H[History tool]
+    H --> DB[(PostgreSQL)]
+    M --> R[Rank hypotheses]
+    L --> R
+    H --> R
+    R --> K[Hybrid runbook retrieval]
+    K --> V[(pgvector)]
+    K -. optional selection .-> P[Ollama / Bedrock]
+    K --> O[Evidence-linked report / abstain]
+    O --> U[Human verification]
+    U --> DB
+    A --> T[Prometheus / Grafana / OTLP]
+```
+
+Historical evidence cannot substitute for missing current observations. Correlation is not proof of causality, and a suggested action is advisory text only.
+
+## Run locally
+
+From the `sentinelai` directory, with Docker and the Compose plugin:
 
 ```bash
-cd sentinelai
+python -c 'import secrets; print("DB_PASSWORD="+secrets.token_hex(24)); print("APP_API_KEY="+secrets.token_hex(24)); print("GRAFANA_PASSWORD="+secrets.token_hex(24))' > .env
+chmod 600 .env
+docker compose up --build -d
+curl -f http://127.0.0.1:8000/ready
+```
+
+Open the investigation UI at http://127.0.0.1:8501 or the API reference at http://127.0.0.1:8000/docs. Choose a synthetic scenario or provide a custom telemetry JSON snapshot. See the [platform guide](PLATFORM.md) for observability endpoints and configuration.
+
+The dependency-free baseline can be run directly:
+
+```bash
 python engine.py --scenario database_bottleneck
 python engine.py --scenario healthy
 python -m unittest discover -v
 python evaluate.py
 ```
 
-Interactive demo:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install "streamlit>=1.40,<2"
-streamlit run dashboard.py --server.address 127.0.0.1
-```
-
-## Architecture
-
-```mermaid
-flowchart TD
-    I[Telemetry JSON / synthetic scenarios] --> V[Input validation]
-    V --> M[Metrics evidence agent]
-    V --> L[Log evidence agent]
-    V --> H[Historical evidence agent]
-    H --> DB[(SQLite confirmed incident memory)]
-    M --> R[Hypothesis ranking]
-    L --> R
-    H --> R
-    R --> A{Two independent signals and unique leader?}
-    A -->|Yes| P[Evidence-linked hypothesis]
-    A -->|No| N[Abstain]
-    P --> U[Human verification]
-    U --> DB
-```
-
-## Supported investigations
-
-| Scenario | Metric signal | Log signal |
-|---|---|---|
-| Memory leak hypothesis | memory utilization | OOM |
-| CPU saturation | CPU utilization | CPU throttling |
-| Database bottleneck | DB latency | connection pool exhaustion |
-| Disk exhaustion | disk utilization | no space left |
-| Network failure | packet loss | connection timeout |
-| Deployment regression | error rate | new release |
-
-These are synthetic evidence combinations; a high memory reading and OOM do not prove a leak. No action is executed. A confirmed history can rank otherwise similar candidates but cannot turn missing current evidence into a diagnosis.
-
-## Input contract
+## Example telemetry
 
 ```json
-{"service":"checkout","metrics":{"db_latency_ms":700},"logs":[{"id":"l1","message":"connection pool exhausted"}]}
+{
+  "service": "checkout",
+  "metrics": {"db_latency_ms": 700},
+  "logs": [
+    {"id": "l1", "message": "connection pool exhausted"}
+  ]
+}
 ```
 
-Save to `event.json` and run `python engine.py --event event.json`. The dashboard accepts custom JSON and exports the evidence report. Record a known ground truth only after human verification; the CLI has an explicit `--confirm` option.
+Supported scenarios:
 
-## Benchmark design
+| Hypothesis | Metric signal | Log signal |
+|---|---|---|
+| Memory leak | Memory utilization | OOM |
+| CPU saturation | CPU utilization | Throttling |
+| Database bottleneck | DB latency | Pool exhaustion |
+| Disk exhaustion | Disk utilization | No space left |
+| Network failure | Packet loss | Connection timeout |
+| Deployment regression | Error rate | New release |
 
-`python evaluate.py` compares a metrics-only baseline to the multi-evidence workflow across six labeled fault families, healthy, one-signal and ambiguous cases. It reports accuracy, false positives, abstentions and median elapsed time. Fixtures are generated from the same rules as the diagnosis system, so this is a controlled regression benchmark, not proof of real-world diagnostic accuracy. No production throughput or accuracy is claimed.
+These are diagnostic signals, not definitive causal labels.
 
-## Optional local LLM advisor
+## Verification
 
-`python advisor.py --scenario database_bottleneck` retrieves relevant runbooks. Set `OLLAMA_MODEL=qwen2.5:3b` with a running local Ollama service to enable model-assisted follow-up selection. The model receives only candidate labels and support counts; any selected tool must match a retrieved runbook. It does not execute commands, change diagnoses or inspect live infrastructure. The default offline behavior is lexical retrieval.
+| Check | Evidence |
+|---|---|
+| Graph execution, PostgreSQL history, vector retrieval, retry and API authentication | [Passing integration CI](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52279087405) |
+| Idempotent human confirmation, dashboard startup, Compose configuration | [Passing integration CI](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52279087405) |
+| Public Loghub Linux sample: abstention without paired metrics | [Passing public-log CI](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52278589484) |
+| Synthetic fault families and a metrics-only baseline | `python evaluate.py` |
 
-## Engineering design choices
+Synthetic scenarios share the diagnosis vocabulary, so their scores are regression evidence rather than real-world RCA accuracy. The [Loghub](https://github.com/logpai/loghub) check tests abstention on real log text, not causal correctness.
 
-- Agents are deterministic evidence collectors, not autonomous LLM agents.
-- The supervisor requires both a metric and log signal and abstains on equally supported hypotheses.
-- Historical confirmations are persisted separately from current observations.
-- Suggested actions are text, never shell commands.
-- The project is isolated from the existing incident correlation/webhook receiver at the repository root.
+## Source layout
 
-## Roadmap to production
+| File | Purpose |
+|---|---|
+| `workflow.py` | LangGraph evidence workflow |
+| `engine.py` | Independent evidence collectors and offline baseline |
+| `warehouse.py` | Confirmed incident history and runbook indexing |
+| `vector_store.py` | Persistent hybrid retrieval |
+| `model_provider.py` | Optional model-backed runbook selection |
+| `prometheus_ingest.py` | Operator-configured telemetry snapshot adapter |
+| `api.py`, `platform_dashboard.py` | HTTP service and UI |
+| `integration/`, `public_data_eval.py` | Verification |
+| `compose.yaml`, `deploy/` | Local stack and cloud reference |
 
-Integrate exported Prometheus/Alertmanager telemetry, trace IDs and runbook retrieval; build independent labeled incidents with fault injection; extend the bounded LLM advisor into a tool-based live investigation planner; measure false positives and missed incidents; secure the ingestion endpoint and implement retention, access controls and deployment observability.
+## Scope and next steps
 
-## Interview discussion
+Live model inference, neural retrieval quality, live external telemetry ingestion and AWS deployment are not yet verified. The default vector representation is lexical feature hashing. Future work includes independently labeled paired telemetry, durable graph checkpoints, security review, authenticated TLS ingress and load testing. The full Compose stack has not been exercised end to end.
 
-When is correlation not causation? Why require multiple evidence sources? What is the precision/recall trade-off of abstention? How could a network failure masquerade as a database bottleneck? How would you test on unseen faults? How would you prevent an LLM from executing unapproved remediation?
-
-This is an AI-assisted portfolio implementation; review and extend it before representing it as independently authored work.
+Developed with AI assistance. No proprietary infrastructure data is used.
