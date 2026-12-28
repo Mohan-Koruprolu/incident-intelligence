@@ -67,6 +67,10 @@ Save to `event.json` and run `python engine.py --event event.json`. The dashboar
 
 `python evaluate.py` compares a metrics-only baseline to the multi-evidence workflow across six labeled fault families, healthy, one-signal and ambiguous cases. It reports accuracy, false positives, abstentions and median elapsed time. Fixtures are generated from the same rules as the diagnosis system, so this is a controlled regression benchmark, not proof of real-world diagnostic accuracy. No production throughput or accuracy is claimed.
 
+## Optional local LLM advisor
+
+`python advisor.py --scenario database_bottleneck` retrieves relevant runbooks. Set `OLLAMA_MODEL=qwen2.5:3b` with a running local Ollama service to enable model-assisted follow-up selection. The model receives only candidate labels and support counts; any selected tool must match a retrieved runbook. It does not execute commands, change diagnoses or inspect live infrastructure. The default offline behavior is lexical retrieval.
+
 ## Engineering design choices
 
 - Agents are deterministic evidence collectors, not autonomous LLM agents.
@@ -77,7 +81,7 @@ Save to `event.json` and run `python engine.py --event event.json`. The dashboar
 
 ## Roadmap to production
 
-Integrate exported Prometheus/Alertmanager telemetry, trace IDs and runbook retrieval; build independent labeled incidents with fault injection; add optional LLM-based planning constrained by tools; measure false positives and missed incidents; secure the ingestion endpoint and implement retention, access controls and deployment observability.
+Integrate exported Prometheus/Alertmanager telemetry, trace IDs and runbook retrieval; build independent labeled incidents with fault injection; extend the bounded LLM advisor into a tool-based live investigation planner; measure false positives and missed incidents; secure the ingestion endpoint and implement retention, access controls and deployment observability.
 
 ## Interview discussion
 
