@@ -26,3 +26,8 @@ Source: [GitHub Actions run 52084953674](https://github.com/Mohan-Koruprolu/inci
 Run `python3 receiver.py --db events.sqlite3 --port 8080`. It accepts Alertmanager JSON at `POST /alerts`, persists normalized events in SQLite and deduplicates retries using a stable event identity. `GET /incidents` reports correlated groups. The [HTTP integration tests](https://github.com/Mohan-Koruprolu/incident-intelligence/actions/runs/52087978947) passed, including retry and malformed-input behavior. The receiver binds only to loopback and has no authentication, TLS, retention or production scaling controls. Validation against real labeled production incidents remains outside the current evidence.
 
 [CI and benchmark artifacts](https://github.com/Mohan-Koruprolu/incident-intelligence/actions)
+
+
+## Flagship applied AI project
+
+[SentinelAI — evidence-driven incident investigations](sentinelai/README.md) — runnable local demo, architecture, automated regression tests and evaluation.
