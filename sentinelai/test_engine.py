@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 import engine
+import advisor
+from unittest.mock import patch
 
 class SentinelTests(unittest.TestCase):
     def setUp(self):
@@ -36,5 +38,14 @@ class SentinelTests(unittest.TestCase):
     def test_history_does_not_override_missing_evidence(self):
         engine.confirm(self.db,"checkout","memory_leak")
         self.assertIsNone(engine.investigate(engine.fixture(),self.db)["top_cause"])
+    def test_runbook_retrieval(self):
+        report = engine.investigate(engine.fixture("database_bottleneck"),self.db)
+        result = advisor.advise(report)
+        self.assertEqual(result["guidance"][0]["source"],"runbook:database")
+    def test_advisor_cannot_add_unrelated_tool(self):
+        report = engine.investigate(engine.fixture("database_bottleneck"),self.db)
+        with patch("advisor.propose",return_value=["storage","database"]):
+            result = advisor.advise(report,"dummy")
+        self.assertEqual([x["source"] for x in result["guidance"]],["runbook:database"])
 if __name__ == "__main__":
     unittest.main()
